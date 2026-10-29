@@ -1595,11 +1595,17 @@ export default function Home() {
           {view === "groups" && adminStatus?.isAdmin && (
             <section className="group-page">
               <div className="renewal-summary"><div><span>05</span><h3>十二組分組管理</h3><p>將會員拖曳到各組，並設定十長、委員、導師、小組長或組員</p></div><strong>{assignedMemberNames.size}<small>已分組會員</small></strong></div>
-              <div className="group-toolbar panel"><div><b>分組進度</b><small>{assignedMemberNames.size} 人已安排・{unassignedMemberNames.length} 人待安排</small></div><span>拖曳會員卡即可換組，變更後自動儲存</span><a href="/api-docs/groups" target="_blank" rel="noreferrer">API 文件 ↗</a></div>
+              <div className="group-toolbar panel"><div><b>分組進度</b><small>{assignedMemberNames.size} 人已安排・{unassignedMemberNames.length} 人待安排・帳上未分組 {syncedRosterNames?membershipCounts.virtual.length:"—"} 人</small></div><span>拖曳會員卡即可換組，變更後自動儲存</span><a href="/api-docs/groups" target="_blank" rel="noreferrer">API 文件 ↗</a></div>
               <div className="group-workspace">
                 <aside className="panel unassigned-pool" onDragOver={event=>event.preventDefault()} onDrop={()=>moveMemberToGroup(draggedMember,null)}>
-                  <header><b>待分組會員</b><span>{unassignedMemberNames.length}</span></header>
+                  <header><b>待安排分組</b><span>{unassignedMemberNames.length}</span></header>
                   <div>{unassignedMemberNames.map(member=><article key={member} draggable onDragStart={()=>setDraggedMember(member)} onDragEnd={()=>setDraggedMember("")} className={draggedMember===member?"dragging":""}><span className="drag-handle">⋮⋮</span><b>{member}</b></article>)}</div>
+                  {unassignedMemberNames.length===0&&<p className="group-pool-note">目前沒有待安排分組的會員。</p>}
+                  <section className="group-account-unassigned" aria-label="帳上未分組會員">
+                    <header><b>帳上未分組</b><span>{syncedRosterNames?membershipCounts.virtual.length:"—"}</span></header>
+                    <p className="group-pool-note">仍在 Connect 名冊、尚未編入小組的全部會員，包含暫不安排者。</p>
+                    {!syncedRosterNames?<p className="group-pool-note">等待會員名冊載入</p>:membershipCounts.virtual.length===0?<p className="group-pool-note">帳上會員皆已分組。</p>:<ul>{membershipCounts.virtual.map(member=><li key={member}><b>{member}</b><small>{excludedFromGroupScheduling.has(normalizeMemberName(member))?"暫不安排分組":"待安排分組"}</small></li>)}</ul>}
+                  </section>
                 </aside>
                 <div className="group-grid">
                   {memberGroups.map(group=><section key={group.id} className="panel member-group">

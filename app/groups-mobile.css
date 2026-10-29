@@ -23,3 +23,5 @@
 }
 
 @media(max-width:390px){.unassigned-pool>div{grid-template-columns:1fr}}
+
+.group-pool-note{padding:8px 12px;margin:0;font-size:12px;line-height:1.6;color:#776b60}.group-account-unassigned{border-top:1px solid #ddd5ca;margin-top:12px}.group-account-unassigned ul{list-style:none;padding:0 12px 12px;margin:0;display:grid;gap:8px}.group-account-unassigned li{padding:9px;border:1px solid #e6dfd5;border-radius:6px;background:#faf7f1}.group-account-unassigned li b,.group-account-unassigned li small{display:block;font-size:12px}.group-account-unassigned li small{margin-top:4px;color:#81715f;font-size:11px}
