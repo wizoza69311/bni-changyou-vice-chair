@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import WeeklyPalms from "./weekly-palms";
+import { memberReferralAverage } from "./member-referral";
 import "./renewals.css";
 import "./committee.css";
 import "./readability.css";
@@ -608,7 +609,7 @@ export default function Home() {
   const activeMemberKpi:MemberKpi=memberKpis.find(item=>normalizeMemberName(item.member)===normalizeMemberName(activeMemberProfile?.name||""))||{member:activeMemberProfile?.name||"",trainingPoints:null,visitorCount:null,oneToOneWeeklyAverage:null,referralWeeklyAverage:null,dreamReferralAmount:null};
   const memberKpiWeekCount=Math.max(1,attendanceMatrix.dates.length);
   const visitorFullScoreThreshold=Math.ceil(memberKpiWeekCount/2),visitorPartialScoreThreshold=Math.ceil(memberKpiWeekCount/4);
-  const activeReferralWeeklyAverage=activeMemberKpi.referralTotal==null?activeMemberKpi.referralWeeklyAverage:Number((activeMemberKpi.referralTotal/memberKpiWeekCount).toFixed(2));
+  const {weeks:memberReferralWeekCount,average:activeReferralWeeklyAverage}=memberReferralAverage(activeMemberProfile?.records||[],activeMemberKpi.referralTotal);
   const activeKpiScores=activeMemberProfile?{
     attendance:activeMemberProfile.records.length?activeMemberProfile.attendancePoints:null,
     training:activeMemberKpi.trainingPoints===null?null:trainingScore(activeMemberKpi.trainingPoints),
@@ -1156,7 +1157,7 @@ export default function Home() {
                       <article className={activeKpiScores?.training===null?"":"ready"}><span>培訓（六個月點數）</span><b>{activeKpiScores?.training??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="培訓點數" type="number" min="0" step="1" value={activeMemberKpi.trainingPoints??""} onChange={event=>updateActiveMemberKpi("trainingPoints",event.target.value)} placeholder="輸入點數"/>:<p>{activeMemberKpi.trainingPoints==null?"尚無資料":`${activeMemberKpi.trainingPoints} 點`}</p>}</article>
                       <article className={activeKpiScores?.visitors===null?"":"ready"}><span>六個月來賓（{memberKpiWeekCount} 週）</span><b>{activeKpiScores?.visitors??"—"}<small>／15</small></b><p>{visitorPartialScoreThreshold} 位起得 10 分・{visitorFullScoreThreshold} 位得 15 分</p>{adminStatus?.isOwner?<input aria-label="六個月來賓人數" type="number" min="0" step="1" value={activeMemberKpi.visitorCount??""} onChange={event=>updateActiveMemberKpi("visitorCount",event.target.value)} placeholder="輸入六個月總人數"/>:<p>{activeMemberKpi.visitorCount==null?"尚無資料":`${activeMemberKpi.visitorCount} 位`}</p>}</article>
                       <article className={activeKpiScores?.oneToOne===null?"":"ready"}><span>每週一對一（平均）</span><b>{activeKpiScores?.oneToOne??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="每週一對一平均" type="number" min="0" step="0.1" value={activeMemberKpi.oneToOneWeeklyAverage??""} onChange={event=>updateActiveMemberKpi("oneToOneWeeklyAverage",event.target.value)} placeholder="例如 1.5"/>:<p>{activeMemberKpi.oneToOneWeeklyAverage==null?"尚無資料":`每週 ${activeMemberKpi.oneToOneWeeklyAverage} 次`}</p>}</article>
-                      <article className={activeKpiScores?.referrals===null?"":"ready"}><span>六個月引薦（{memberKpiWeekCount} 週）</span><b>{activeKpiScores?.referrals??"—"}<small>／20</small></b><p>{activeMemberKpi.referralTotal==null?"尚未同步引薦總數":`${activeMemberKpi.referralTotal} 張 ÷ ${memberKpiWeekCount} 週 ＝ 每週 ${activeReferralWeeklyAverage} 張`}</p>{adminStatus?.isOwner&&<input aria-label="六個月引薦總數" type="number" min="0" step="1" value={activeMemberKpi.referralTotal??""} onChange={event=>updateActiveMemberKpi("referralTotal",event.target.value)} placeholder="輸入內外部引薦總數"/>}</article>
+                      <article className={activeKpiScores?.referrals===null?"":"ready"}><span>六個月引薦（個人 {memberReferralWeekCount} 週）</span><b>{activeKpiScores?.referrals??"—"}<small>／20</small></b><p>{activeMemberKpi.referralTotal==null?"尚未同步引薦總數":memberReferralWeekCount===0?"尚未同步個人例會週數":`${activeMemberKpi.referralTotal} 張 ÷ ${memberReferralWeekCount} 週 ＝ 每週 ${activeReferralWeeklyAverage?.toFixed(2)} 張`}</p><p>依本期個人 PALMS 例會日期計算，出席、缺席、遲到、醫療假與代理均計入；同週不重複。</p>{adminStatus?.isOwner&&<input aria-label="六個月引薦總數" type="number" min="0" step="1" value={activeMemberKpi.referralTotal??""} onChange={event=>updateActiveMemberKpi("referralTotal",event.target.value)} placeholder="輸入內外部引薦總數"/>}</article>
                       <article className={activeKpiScores?.dreamReferral===null?"":"ready"}><span>夢幻引薦金額（六個月）</span><b>{activeKpiScores?.dreamReferral??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="夢幻引薦金額" type="number" min="0" step="10000" value={activeMemberKpi.dreamReferralAmount??""} onChange={event=>updateActiveMemberKpi("dreamReferralAmount",event.target.value)} placeholder="輸入金額"/>:<p>{activeMemberKpi.dreamReferralAmount==null?"尚無資料":`${activeMemberKpi.dreamReferralAmount.toLocaleString("zh-TW")} 元`}</p>}</article>
                     </div>
                     <div className="kpi-actions"><p className="score-sync-note">空白欄位維持「待補」，不會當成 0 分；全部六項完整後才產生總分與燈號。</p>{adminStatus?.isOwner&&<button type="button" onClick={saveActiveMemberKpi}>儲存 KPI 資料</button>}</div>
