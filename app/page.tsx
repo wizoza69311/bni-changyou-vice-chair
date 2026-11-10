@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import WeeklyPalms from "./weekly-palms";
+import { renewalDaysLeft, renewalDaysLabel } from "./renewal-days";
 import { memberReferralAverage } from "./member-referral";
 import "./renewals.css";
 import "./committee.css";
@@ -438,8 +439,16 @@ const referralScore=(value:number)=>value>=1.5?20:value>=1.2?15:value>=1?10:valu
 const dreamReferralScore=(value:number)=>value>=2000000?15:value>800000?10:value>400000?5:0;
 
 export default function Home() {
+  const [todayKey,setTodayKey]=useState(taipeiDateKey);
+  useEffect(()=>{
+    const refreshDate=()=>setTodayKey(taipeiDateKey());
+    const timer=window.setInterval(refreshDate,60000);
+    window.addEventListener("focus",refreshDate);
+    document.addEventListener("visibilitychange",refreshDate);
+    return()=>{window.clearInterval(timer);window.removeEventListener("focus",refreshDate);document.removeEventListener("visibilitychange",refreshDate)};
+  },[]);
   const [view, setView] = useState<View>("dashboard"),
-    [renewals, setRenewals] = useState(seedRenewals),
+    [storedRenewals, setRenewals] = useState(seedRenewals),
     [tasks, setTasks] = useState(seedTasks),
     [visitors, setVisitors] = useState(seedVisitors),
     [qualityCases,setQualityCases]=useState<QualityCase[]>([]),
@@ -475,6 +484,7 @@ export default function Home() {
     [reopenedAgenda, setReopenedAgenda] = useState<
       { title: string; items: string[] }[] | null
     >(null);
+  const renewals=useMemo(()=>storedRenewals.map(renewal=>({...renewal,daysLeft:renewalDaysLeft(renewal.expiryDate,todayKey)})),[storedRenewals,todayKey]);
   const [visitorDraft,setVisitorDraft]=useState({name:"",email:"",inviter:"",profession:""});
   const [decisionDraft,setDecisionDraft]=useState("");
   const [decisionOwner,setDecisionOwner]=useState("");
@@ -602,7 +612,6 @@ export default function Home() {
   const trackedMonthKeys = trackingMonthKeys();
   const terminalRenewalStatuses:Status[]=["已完成","預計離會","已離會"];
   const stoppedRenewals=renewals.filter((renewal)=>renewal.status==="預計離會"||renewal.status==="已離會");
-  const todayKey=taipeiDateKey();
   const visibleDutySchedules=useMemo(()=>{
     const schedules=new Map(dutySchedules.filter(row=>row.date>=todayKey).map(row=>[row.date,row]));
     upcomingDutyDates(todayKey).forEach(date=>{if(!schedules.has(date))schedules.set(date,emptyDutySchedule(date))});
@@ -616,7 +625,7 @@ export default function Home() {
     const rawAbsent=records.filter(record=>record.code==="A").length,late=records.filter(record=>record.code==="L").length,substitute=records.filter(record=>record.code==="S").length,consumedLateDates=new Set(attendanceConversions.filter(item=>normalizeMemberName(item.member)===name).map(item=>item.pairedLateDate)),unpairedLate=records.filter(record=>record.code==="L"&&!consumedLateDates.has(record.date)).length;
     const absent=rawAbsent+Math.floor(unpairedLate/2),attendancePoints=absent===0?20:absent===1?15:absent===2?10:0;
     const assignment=careAssignmentMap.get(name),renewal=renewals.find(item=>normalizeMemberName(item.name)===name),cases=qualityCases.filter(item=>normalizeMemberName(item.member)===name&&item.status!=="已結案");
-    const concerns=[...(absent>=3?["缺席已達 B 信門檻"]:absent===2?["缺席已達 A 信門檻"]:absent===1?["需要小組長口頭關懷"]:[]),...(renewal&&!terminalRenewalStatuses.includes(renewal.status)&&renewal.daysLeft<=90?[`續約剩 ${renewal.daysLeft} 天`]:[]),...cases.map(item=>qualityIssueLabel(item.issue))];
+    const concerns=[...(absent>=3?["缺席已達 B 信門檻"]:absent===2?["缺席已達 A 信門檻"]:absent===1?["需要小組長口頭關懷"]:[]),...(renewal&&!terminalRenewalStatuses.includes(renewal.status)&&renewal.daysLeft<=90?[`續約${renewalDaysLabel(renewal.daysLeft)}`]:[]),...cases.map(item=>qualityIssueLabel(item.issue))];
     return{name,records,absent,late,substitute,attendancePoints,assignment,renewal,cases,concerns};
   }),[attendanceRecords,attendanceConversions,memberWindow,renewals,qualityCases,careAssignmentMap,activeMemberNames]);
   const filteredMemberProfiles=memberProfiles.filter(profile=>profile.name.includes(memberSearch.trim())&&(!hideClearMembers||profile.concerns.length>0));
@@ -1117,7 +1126,7 @@ export default function Home() {
                         </div>
                         <time>
                           {fmt(r.expiryDate)}
-                          <small>{r.daysLeft < 0 ? `已逾期 ${-r.daysLeft} 天` : r.daysLeft === 0 ? "今天到期" : `剩 ${r.daysLeft} 天`}</small>
+                          <small>{renewalDaysLabel(r.daysLeft)}</small>
                         </time>
                         <select
                           value={r.status}
@@ -1276,7 +1285,7 @@ export default function Home() {
                                   <b>{renewal.name}</b>
                                   <small>
                                     {fmt(renewal.expiryDate)} 到期 · 剩{" "}
-                                    {renewal.daysLeft} 天
+                                    {renewalDaysLabel(renewal.daysLeft)}
                                   </small>
                                 </div>
                                 <select
@@ -1544,7 +1553,7 @@ export default function Home() {
                             <div>
                               <b>{r.name}</b>
                               <small>
-                                到期日 {fmt(r.expiryDate)} · 剩 {r.daysLeft} 天
+                                到期日 {fmt(r.expiryDate)} · {renewalDaysLabel(r.daysLeft)}
                               </small>
                             </div>
                           </div>
