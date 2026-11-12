@@ -10,18 +10,23 @@ type Audit = { status:"verified"|"mismatch"|"unavailable"; total:number|null; ow
 type Report = { meetingDate:string; summary:{ totals:{inside:number;outside:number;visitors:number;oneToOne?:number;transactionValue:number};members:MemberRow[];source:string };audit:Audit;updatedAt:string };
 type Review = { key:string;meetingDate:string;transactionId:string;checked:number;note:string;updatedAt:string };
 type SortKey = "referrals"|"visitors"|"oneToOne"|"value";
+type MemberGroup = { id:number; name:string; members:{name:string}[] };
+type GroupSort = "referrals-desc"|"referrals-asc"|"value-desc"|"value-asc"|"group";
+type GroupTotal = { id:number; name:string; memberCount:number; inside:number; outside:number; transactionValue:number };
 const money=(value:number)=>`NT$ ${value.toLocaleString("zh-TW")}`;
+const normalizeMember=(name:string)=>{const compact=name.replace(/\s+/g,"");return compact.startsWith("游姿菱")?"游姿菱":compact};
 const top=(rows:MemberRow[],score:(row:MemberRow)=>number)=>{
   const highest=Math.max(0,...rows.map(score));
   return highest?`${rows.filter(row=>score(row)===highest).map(row=>row.member).join("、")} · ${highest.toLocaleString("zh-TW")}`:"本週無紀錄";
 };
 
-export default function WeeklyPalms(){
+export default function WeeklyPalms({groups}:{groups:MemberGroup[]}){
   const [period,setPeriod]=useState<"weekly"|"monthly">("weekly");
   const [reports,setReports]=useState<Report[]>([]);
   const [reviews,setReviews]=useState<Review[]>([]);
   const [selectedDate,setSelectedDate]=useState("");
   const [sortBy,setSortBy]=useState<SortKey>("referrals");
+  const [groupSort,setGroupSort]=useState<GroupSort>("referrals-desc");
   const [query,setQuery]=useState("");
   const [showAllTransactions,setShowAllTransactions]=useState(false);
   const [draftNotes,setDraftNotes]=useState<Record<string,string>>({});
@@ -56,6 +61,29 @@ export default function WeeklyPalms(){
     const score=(row:MemberRow)=>sortBy==="referrals"?row.inside+row.outside:sortBy==="visitors"?row.visitors:sortBy==="oneToOne"?(row.oneToOne??-1):row.transactionValue;
     return report.summary.members.filter(row=>!normalizedQuery||row.member.replace(/\s+/g,"").toLowerCase().includes(normalizedQuery)).sort((a,b)=>score(b)-score(a)||a.member.localeCompare(b.member,"zh-Hant"));
   },[report,sortBy,normalizedQuery]);
+  const groupTotals=useMemo(()=>{
+    const groupByMember=new Map<string,number>();
+    for(const group of groups)for(const member of group.members){
+      const name=normalizeMember(member.name);
+      if(name&&!groupByMember.has(name))groupByMember.set(name,group.id);
+    }
+    const totals=new Map<number,GroupTotal>(groups.map(group=>[group.id,{id:group.id,name:group.name||`第 ${group.id} 組`,memberCount:0,inside:0,outside:0,transactionValue:0}]));
+    const unmatched:GroupTotal={id:0,name:"未分組／未對應",memberCount:0,inside:0,outside:0,transactionValue:0};
+    for(const member of report?.summary.members||[]){
+      const target=totals.get(groupByMember.get(normalizeMember(member.member))??0)||unmatched;
+      target.memberCount+=1;
+      target.inside+=member.inside||0;
+      target.outside+=member.outside||0;
+      target.transactionValue+=member.transactionValue||0;
+    }
+    const sorted=[...totals.values()].sort((a,b)=>{
+      if(groupSort==="group")return a.id-b.id;
+      const score=(row:GroupTotal)=>groupSort.startsWith("referrals")?row.inside+row.outside:row.transactionValue;
+      const difference=score(b)-score(a);
+      return (groupSort.endsWith("desc")?difference:-difference)||a.id-b.id;
+    });
+    return {rows:sorted,unmatched};
+  },[groups,report,groupSort]);
   const visibleTransactions=useMemo(()=>{
     if(!report)return [];
     const rows=report.audit.ownTransactions.filter(row=>!normalizedQuery||row.member.replace(/\s+/g,"").toLowerCase().includes(normalizedQuery));
@@ -90,6 +118,17 @@ export default function WeeklyPalms(){
         <article className="panel"><small>PALMS 交易價值（全部分會）</small><b>{money(report.summary.totals.transactionValue)}</b><span>包含與其他分會往來</span><p>第一名：{top(report.summary.members,row=>row.transactionValue)}</p></article>
         <article className="panel weekly-palms-audit-card"><small>本會交易價值（審計篩選）</small><b>{report.audit.ownTotal===null?"待查核":money(report.audit.ownTotal)}</b><span>{auditState==="verified"?"審計明細總額與 PALMS 一致":auditState==="mismatch"?"明細總額與 PALMS 不一致，請核對":"審計明細尚未讀取成功"} · 排除其他分會 {report.audit.otherChapterTotal===null?"—":money(report.audit.otherChapterTotal)}</span><p>第一名：{ownValueLeaders}</p></article>
       </div>
+      <section className="panel weekly-palms-table-panel weekly-palms-groups">
+        <header>
+          <div><h4>小組本週合計</h4><small>依目前 12 組名單，合計各會員提供的內部＋外部引薦單與 PALMS 交易價值（含其他分會）；歷史週次也套用目前分組。</small></div>
+          <label className="weekly-palms-group-sort">排序<select aria-label="小組排行排序" value={groupSort} onChange={event=>setGroupSort(event.target.value as GroupSort)}><option value="referrals-desc">引薦單最多</option><option value="referrals-asc">引薦單最少</option><option value="value-desc">金額最高</option><option value="value-asc">金額最低</option><option value="group">組別順序</option></select></label>
+        </header>
+        <div className="weekly-palms-table-scroll"><table><thead><tr><th>小組</th><th>週報會員</th><th>內部引薦</th><th>外部引薦</th><th>引薦單總和</th><th>金額總額</th></tr></thead><tbody>
+          {groupTotals.rows.map(row=><tr key={row.id}><th>{row.name}</th><td>{row.memberCount}</td><td>{row.inside}</td><td>{row.outside}</td><td><strong>{row.inside+row.outside}</strong></td><td><strong>{money(row.transactionValue)}</strong></td></tr>)}
+          {groupTotals.unmatched.memberCount>0&&<tr className="weekly-palms-unmatched"><th>{groupTotals.unmatched.name}</th><td>{groupTotals.unmatched.memberCount}</td><td>{groupTotals.unmatched.inside}</td><td>{groupTotals.unmatched.outside}</td><td>{groupTotals.unmatched.inside+groupTotals.unmatched.outside}</td><td>{money(groupTotals.unmatched.transactionValue)}</td></tr>}
+        </tbody></table></div>
+        {groupTotals.unmatched.memberCount>0&&<p className="weekly-palms-group-note">未對應的會員另列，不計入 12 組排名，避免漏算。</p>}
+      </section>
       <section className="panel weekly-palms-table-panel"><header><div><h4>會員本週排行</h4><small>引薦單依「提供內部＋提供外部」計，不混用收到的引薦</small></div><div className="weekly-palms-pills">{(["referrals","visitors","oneToOne","value"] as SortKey[]).map((key)=><button type="button" className={sortBy===key?"active":""} key={key} onClick={()=>setSortBy(key)}>{({referrals:"引薦單",visitors:"來賓",oneToOne:"121",value:"交易價值"})[key]}</button>)}</div></header><div className="weekly-palms-table-scroll"><table><thead><tr><th>會員</th><th>內部</th><th>外部</th><th>引薦單合計</th><th>來賓</th><th>121</th><th>PALMS 交易價值</th></tr></thead><tbody>{visibleMembers.map(row=><tr key={row.member}><th>{row.member}</th><td>{row.inside}</td><td>{row.outside}</td><td>{row.inside+row.outside}</td><td>{row.visitors}</td><td>{row.oneToOne??"待同步"}</td><td>{money(row.transactionValue)}</td></tr>)}</tbody></table></div>{visibleMembers.length===0&&<p className="weekly-palms-empty-inline">找不到符合的會員</p>}</section>
       <section className="panel weekly-palms-audit"><header><div><h4>本會高額交易待核對</h4><small>只列審計報告「詳細資料」未標其他分會的交易；勾選代表已人工核對，並非自動判定有無引薦單</small></div><span className={`weekly-palms-badge ${auditState||"unavailable"}`}>{auditState==="verified"?"審計總額一致":auditState==="mismatch"?"金額待核對":"審計未取得"}</span></header>{auditState==="unavailable"?<p className="weekly-palms-empty-inline">本次只取得 PALMS 概要，審計明細尚未同步；不會用概要金額冒充本會交易。</p>:<><div className="weekly-palms-audit-list">{visibleTransactions.map(transaction=>{const key=`${report.meetingDate}|${transaction.id}`,review=reviewMap.get(key),note=draftNotes[key]??review?.note??"";return <article key={key}><label className="weekly-palms-check"><input type="checkbox" checked={Boolean(review?.checked)} disabled={saving===key} onChange={event=>void saveReview(transaction,event.target.checked,note)}/><span>{review?.checked?"已核對":"待核對"}</span></label><div><b>{transaction.member}</b><strong>{money(transaction.amount)}</strong></div><input aria-label={`${transaction.member} ${transaction.amount} 查核備註`} value={note} placeholder="查核備註（可留空）" onChange={event=>setDraftNotes(current=>({...current,[key]:event.target.value}))} onBlur={()=>{if(note!==(review?.note||""))void saveReview(transaction,Boolean(review?.checked),note)}}/></article>})}</div>{!normalizedQuery&&!showAllTransactions&&report.audit.ownTransactions.length>12&&<button className="weekly-palms-show-all" type="button" onClick={()=>setShowAllTransactions(true)}>查看全部 {report.audit.ownTransactions.length} 筆本會交易</button>}</>}</section>
     </>}

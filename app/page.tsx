@@ -1201,7 +1201,7 @@ export default function Home() {
               <section className="panel bni-connect-setup server-sync-panel"><div><div><b>{syncToolHealth?.mode==="cloud"?"免開瀏覽器更新":"本機同步工具設定"}</b><small>{syncToolHealth?.mode==="cloud"?"由雲端同步服務執行":"第一次連接或更換電腦時才需要設定"}</small></div><p>{syncToolHealth?.mode==="cloud"?"按下更新後，雲端服務會讀取 BNI Connect，不必先在這台電腦開啟或登入 BNI。若 BNI 要求額外驗證，系統會顯示失敗原因。":"同步工具會更新在籍會員、續約到期日、滾動六個月 PALMS 與會員 KPI；報表不完整時不會覆蓋正確資料。"}</p>{adminStatus?.isOwner&&syncToolHealth?.mode!=="cloud"&&<details className="connect-sync-check"><summary>產生或更換同步金鑰</summary><button type="button" onClick={createBniSyncPair}>產生新的同步金鑰</button>{bniSyncKey&&<label>同步金鑰<input value={bniSyncKey} readOnly onFocus={event=>event.currentTarget.select()}/></label>}<small>建立新金鑰後，舊金鑰會立即失效；請貼到本機同步工具的設定檔。</small></details>}</div></section>
             </section>
           )}
-          {view === "weekly" && adminStatus?.isOwner && <WeeklyPalms/>}
+          {view === "weekly" && adminStatus?.isOwner && <WeeklyPalms groups={memberGroups}/>}
           {view === "members" && (
             <section className="member-master-page">
               <div className="renewal-summary"><div><span>01</span><h3>會員主檔</h3><p>所有使用者可檢視 PALMS、分組、續約與關懷狀態；只有管理員可維護 KPI</p></div><strong>{memberProfiles.length}<small>在籍會員</small></strong></div>
