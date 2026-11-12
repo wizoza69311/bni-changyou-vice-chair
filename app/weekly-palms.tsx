@@ -123,7 +123,7 @@ export default function WeeklyPalms({groups}:{groups:MemberGroup[]}){
           <div><h4>小組本週合計</h4><small>依目前 12 組名單，合計各會員提供的內部＋外部引薦單與 PALMS 交易價值（含其他分會）；歷史週次也套用目前分組。</small></div>
           <label className="weekly-palms-group-sort">排序<select aria-label="小組排行排序" value={groupSort} onChange={event=>setGroupSort(event.target.value as GroupSort)}><option value="referrals-desc">引薦單最多</option><option value="referrals-asc">引薦單最少</option><option value="value-desc">金額最高</option><option value="value-asc">金額最低</option><option value="group">組別順序</option></select></label>
         </header>
-        <div className="weekly-palms-table-scroll"><table><thead><tr><th>小組</th><th>週報會員</th><th>內部引薦</th><th>外部引薦</th><th>引薦單總和</th><th>金額總額</th></tr></thead><tbody>
+        <div className="weekly-palms-table-scroll"><table><thead><tr><th>小組</th><th>當週報表人數</th><th>內部引薦</th><th>外部引薦</th><th>引薦單總和</th><th>金額總額</th></tr></thead><tbody>
           {groupTotals.rows.map(row=><tr key={row.id}><th>{row.name}</th><td>{row.memberCount}</td><td>{row.inside}</td><td>{row.outside}</td><td><strong>{row.inside+row.outside}</strong></td><td><strong>{money(row.transactionValue)}</strong></td></tr>)}
           {groupTotals.unmatched.memberCount>0&&<tr className="weekly-palms-unmatched"><th>{groupTotals.unmatched.name}</th><td>{groupTotals.unmatched.memberCount}</td><td>{groupTotals.unmatched.inside}</td><td>{groupTotals.unmatched.outside}</td><td>{groupTotals.unmatched.inside+groupTotals.unmatched.outside}</td><td>{money(groupTotals.unmatched.transactionValue)}</td></tr>}
         </tbody></table></div>
