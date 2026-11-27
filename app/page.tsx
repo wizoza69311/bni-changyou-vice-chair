@@ -2,8 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import WeeklyPalms from "./weekly-palms";
-import { renewalDaysLeft, renewalDaysLabel } from "./renewal-days";
-import { memberReferralAverage } from "./member-referral";
 import "./renewals.css";
 import "./committee.css";
 import "./readability.css";
@@ -439,16 +437,8 @@ const referralScore=(value:number)=>value>=1.5?20:value>=1.2?15:value>=1?10:valu
 const dreamReferralScore=(value:number)=>value>=2000000?15:value>800000?10:value>400000?5:0;
 
 export default function Home() {
-  const [todayKey,setTodayKey]=useState(taipeiDateKey);
-  useEffect(()=>{
-    const refreshDate=()=>setTodayKey(taipeiDateKey());
-    const timer=window.setInterval(refreshDate,60000);
-    window.addEventListener("focus",refreshDate);
-    document.addEventListener("visibilitychange",refreshDate);
-    return()=>{window.clearInterval(timer);window.removeEventListener("focus",refreshDate);document.removeEventListener("visibilitychange",refreshDate)};
-  },[]);
   const [view, setView] = useState<View>("dashboard"),
-    [storedRenewals, setRenewals] = useState(seedRenewals),
+    [renewals, setRenewals] = useState(seedRenewals),
     [tasks, setTasks] = useState(seedTasks),
     [visitors, setVisitors] = useState(seedVisitors),
     [qualityCases,setQualityCases]=useState<QualityCase[]>([]),
@@ -484,7 +474,6 @@ export default function Home() {
     [reopenedAgenda, setReopenedAgenda] = useState<
       { title: string; items: string[] }[] | null
     >(null);
-  const renewals=useMemo(()=>storedRenewals.map(renewal=>({...renewal,daysLeft:renewalDaysLeft(renewal.expiryDate,todayKey)})),[storedRenewals,todayKey]);
   const [visitorDraft,setVisitorDraft]=useState({name:"",email:"",inviter:"",profession:""});
   const [decisionDraft,setDecisionDraft]=useState("");
   const [decisionOwner,setDecisionOwner]=useState("");
@@ -612,6 +601,7 @@ export default function Home() {
   const trackedMonthKeys = trackingMonthKeys();
   const terminalRenewalStatuses:Status[]=["已完成","預計離會","已離會"];
   const stoppedRenewals=renewals.filter((renewal)=>renewal.status==="預計離會"||renewal.status==="已離會");
+  const todayKey=taipeiDateKey();
   const visibleDutySchedules=useMemo(()=>{
     const schedules=new Map(dutySchedules.filter(row=>row.date>=todayKey).map(row=>[row.date,row]));
     upcomingDutyDates(todayKey).forEach(date=>{if(!schedules.has(date))schedules.set(date,emptyDutySchedule(date))});
@@ -625,7 +615,7 @@ export default function Home() {
     const rawAbsent=records.filter(record=>record.code==="A").length,late=records.filter(record=>record.code==="L").length,substitute=records.filter(record=>record.code==="S").length,consumedLateDates=new Set(attendanceConversions.filter(item=>normalizeMemberName(item.member)===name).map(item=>item.pairedLateDate)),unpairedLate=records.filter(record=>record.code==="L"&&!consumedLateDates.has(record.date)).length;
     const absent=rawAbsent+Math.floor(unpairedLate/2),attendancePoints=absent===0?20:absent===1?15:absent===2?10:0;
     const assignment=careAssignmentMap.get(name),renewal=renewals.find(item=>normalizeMemberName(item.name)===name),cases=qualityCases.filter(item=>normalizeMemberName(item.member)===name&&item.status!=="已結案");
-    const concerns=[...(absent>=3?["缺席已達 B 信門檻"]:absent===2?["缺席已達 A 信門檻"]:absent===1?["需要小組長口頭關懷"]:[]),...(renewal&&!terminalRenewalStatuses.includes(renewal.status)&&renewal.daysLeft<=90?[`續約${renewalDaysLabel(renewal.daysLeft)}`]:[]),...cases.map(item=>qualityIssueLabel(item.issue))];
+    const concerns=[...(absent>=3?["缺席已達 B 信門檻"]:absent===2?["缺席已達 A 信門檻"]:absent===1?["需要小組長口頭關懷"]:[]),...(renewal&&!terminalRenewalStatuses.includes(renewal.status)&&renewal.daysLeft<=90?[`續約剩 ${renewal.daysLeft} 天`]:[]),...cases.map(item=>qualityIssueLabel(item.issue))];
     return{name,records,absent,late,substitute,attendancePoints,assignment,renewal,cases,concerns};
   }),[attendanceRecords,attendanceConversions,memberWindow,renewals,qualityCases,careAssignmentMap,activeMemberNames]);
   const filteredMemberProfiles=memberProfiles.filter(profile=>profile.name.includes(memberSearch.trim())&&(!hideClearMembers||profile.concerns.length>0));
@@ -633,7 +623,7 @@ export default function Home() {
   const activeMemberKpi:MemberKpi=memberKpis.find(item=>normalizeMemberName(item.member)===normalizeMemberName(activeMemberProfile?.name||""))||{member:activeMemberProfile?.name||"",trainingPoints:null,visitorCount:null,oneToOneWeeklyAverage:null,referralWeeklyAverage:null,dreamReferralAmount:null};
   const memberKpiWeekCount=Math.max(1,attendanceMatrix.dates.length);
   const visitorFullScoreThreshold=Math.ceil(memberKpiWeekCount/2),visitorPartialScoreThreshold=Math.ceil(memberKpiWeekCount/4);
-  const {weeks:memberReferralWeekCount,average:activeReferralWeeklyAverage}=memberReferralAverage(activeMemberProfile?.records||[],activeMemberKpi.referralTotal);
+  const activeReferralWeeklyAverage=activeMemberKpi.referralTotal==null?activeMemberKpi.referralWeeklyAverage:Number((activeMemberKpi.referralTotal/memberKpiWeekCount).toFixed(2));
   const activeKpiScores=activeMemberProfile?{
     attendance:activeMemberProfile.records.length?activeMemberProfile.attendancePoints:null,
     training:activeMemberKpi.trainingPoints===null?null:trainingScore(activeMemberKpi.trainingPoints),
@@ -1126,7 +1116,7 @@ export default function Home() {
                         </div>
                         <time>
                           {fmt(r.expiryDate)}
-                          <small>{renewalDaysLabel(r.daysLeft)}</small>
+                          <small>{r.daysLeft < 0 ? `已逾期 ${-r.daysLeft} 天` : r.daysLeft === 0 ? "今天到期" : `剩 ${r.daysLeft} 天`}</small>
                         </time>
                         <select
                           value={r.status}
@@ -1201,7 +1191,7 @@ export default function Home() {
               <section className="panel bni-connect-setup server-sync-panel"><div><div><b>{syncToolHealth?.mode==="cloud"?"免開瀏覽器更新":"本機同步工具設定"}</b><small>{syncToolHealth?.mode==="cloud"?"由雲端同步服務執行":"第一次連接或更換電腦時才需要設定"}</small></div><p>{syncToolHealth?.mode==="cloud"?"按下更新後，雲端服務會讀取 BNI Connect，不必先在這台電腦開啟或登入 BNI。若 BNI 要求額外驗證，系統會顯示失敗原因。":"同步工具會更新在籍會員、續約到期日、滾動六個月 PALMS 與會員 KPI；報表不完整時不會覆蓋正確資料。"}</p>{adminStatus?.isOwner&&syncToolHealth?.mode!=="cloud"&&<details className="connect-sync-check"><summary>產生或更換同步金鑰</summary><button type="button" onClick={createBniSyncPair}>產生新的同步金鑰</button>{bniSyncKey&&<label>同步金鑰<input value={bniSyncKey} readOnly onFocus={event=>event.currentTarget.select()}/></label>}<small>建立新金鑰後，舊金鑰會立即失效；請貼到本機同步工具的設定檔。</small></details>}</div></section>
             </section>
           )}
-          {view === "weekly" && adminStatus?.isOwner && <WeeklyPalms groups={memberGroups}/>}
+          {view === "weekly" && adminStatus?.isOwner && <WeeklyPalms/>}
           {view === "members" && (
             <section className="member-master-page">
               <div className="renewal-summary"><div><span>01</span><h3>會員主檔</h3><p>所有使用者可檢視 PALMS、分組、續約與關懷狀態；只有管理員可維護 KPI</p></div><strong>{memberProfiles.length}<small>在籍會員</small></strong></div>
@@ -1228,7 +1218,7 @@ export default function Home() {
                       <article className={activeKpiScores?.training===null?"":"ready"}><span>培訓（六個月點數）</span><b>{activeKpiScores?.training??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="培訓點數" type="number" min="0" step="1" value={activeMemberKpi.trainingPoints??""} onChange={event=>updateActiveMemberKpi("trainingPoints",event.target.value)} placeholder="輸入點數"/>:<p>{activeMemberKpi.trainingPoints==null?"尚無資料":`${activeMemberKpi.trainingPoints} 點`}</p>}</article>
                       <article className={activeKpiScores?.visitors===null?"":"ready"}><span>六個月來賓（{memberKpiWeekCount} 週）</span><b>{activeKpiScores?.visitors??"—"}<small>／15</small></b><p>{visitorPartialScoreThreshold} 位起得 10 分・{visitorFullScoreThreshold} 位得 15 分</p>{adminStatus?.isOwner?<input aria-label="六個月來賓人數" type="number" min="0" step="1" value={activeMemberKpi.visitorCount??""} onChange={event=>updateActiveMemberKpi("visitorCount",event.target.value)} placeholder="輸入六個月總人數"/>:<p>{activeMemberKpi.visitorCount==null?"尚無資料":`${activeMemberKpi.visitorCount} 位`}</p>}</article>
                       <article className={activeKpiScores?.oneToOne===null?"":"ready"}><span>每週一對一（平均）</span><b>{activeKpiScores?.oneToOne??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="每週一對一平均" type="number" min="0" step="0.1" value={activeMemberKpi.oneToOneWeeklyAverage??""} onChange={event=>updateActiveMemberKpi("oneToOneWeeklyAverage",event.target.value)} placeholder="例如 1.5"/>:<p>{activeMemberKpi.oneToOneWeeklyAverage==null?"尚無資料":`每週 ${activeMemberKpi.oneToOneWeeklyAverage} 次`}</p>}</article>
-                      <article className={activeKpiScores?.referrals===null?"":"ready"}><span>六個月引薦（個人 {memberReferralWeekCount} 週）</span><b>{activeKpiScores?.referrals??"—"}<small>／20</small></b><p>{activeMemberKpi.referralTotal==null?"尚未同步引薦總數":memberReferralWeekCount===0?"尚未同步個人例會週數":`${activeMemberKpi.referralTotal} 張 ÷ ${memberReferralWeekCount} 週 ＝ 每週 ${activeReferralWeeklyAverage?.toFixed(2)} 張`}</p><p>依本期個人 PALMS 例會日期計算，出席、缺席、遲到、醫療假與代理均計入；同週不重複。</p>{adminStatus?.isOwner&&<input aria-label="六個月引薦總數" type="number" min="0" step="1" value={activeMemberKpi.referralTotal??""} onChange={event=>updateActiveMemberKpi("referralTotal",event.target.value)} placeholder="輸入內外部引薦總數"/>}</article>
+                      <article className={activeKpiScores?.referrals===null?"":"ready"}><span>六個月引薦（{memberKpiWeekCount} 週）</span><b>{activeKpiScores?.referrals??"—"}<small>／20</small></b><p>{activeMemberKpi.referralTotal==null?"尚未同步引薦總數":`${activeMemberKpi.referralTotal} 張 ÷ ${memberKpiWeekCount} 週 ＝ 每週 ${activeReferralWeeklyAverage} 張`}</p>{adminStatus?.isOwner&&<input aria-label="六個月引薦總數" type="number" min="0" step="1" value={activeMemberKpi.referralTotal??""} onChange={event=>updateActiveMemberKpi("referralTotal",event.target.value)} placeholder="輸入內外部引薦總數"/>}</article>
                       <article className={activeKpiScores?.dreamReferral===null?"":"ready"}><span>夢幻引薦金額（六個月）</span><b>{activeKpiScores?.dreamReferral??"—"}<small>／15</small></b>{adminStatus?.isOwner?<input aria-label="夢幻引薦金額" type="number" min="0" step="10000" value={activeMemberKpi.dreamReferralAmount??""} onChange={event=>updateActiveMemberKpi("dreamReferralAmount",event.target.value)} placeholder="輸入金額"/>:<p>{activeMemberKpi.dreamReferralAmount==null?"尚無資料":`${activeMemberKpi.dreamReferralAmount.toLocaleString("zh-TW")} 元`}</p>}</article>
                     </div>
                     <div className="kpi-actions"><p className="score-sync-note">空白欄位維持「待補」，不會當成 0 分；全部六項完整後才產生總分與燈號。</p>{adminStatus?.isOwner&&<button type="button" onClick={saveActiveMemberKpi}>儲存 KPI 資料</button>}</div>
@@ -1285,7 +1275,7 @@ export default function Home() {
                                   <b>{renewal.name}</b>
                                   <small>
                                     {fmt(renewal.expiryDate)} 到期 · 剩{" "}
-                                    {renewalDaysLabel(renewal.daysLeft)}
+                                    {renewal.daysLeft} 天
                                   </small>
                                 </div>
                                 <select
@@ -1553,7 +1543,7 @@ export default function Home() {
                             <div>
                               <b>{r.name}</b>
                               <small>
-                                到期日 {fmt(r.expiryDate)} · {renewalDaysLabel(r.daysLeft)}
+                                到期日 {fmt(r.expiryDate)} · 剩 {r.daysLeft} 天
                               </small>
                             </div>
                           </div>
@@ -1669,17 +1659,11 @@ export default function Home() {
           {view === "groups" && adminStatus?.isAdmin && (
             <section className="group-page">
               <div className="renewal-summary"><div><span>05</span><h3>十二組分組管理</h3><p>將會員拖曳到各組，並設定十長、委員、導師、小組長或組員</p></div><strong>{assignedMemberNames.size}<small>已分組會員</small></strong></div>
-              <div className="group-toolbar panel"><div><b>分組進度</b><small>{assignedMemberNames.size} 人已安排・{unassignedMemberNames.length} 人待安排・帳上未分組 {syncedRosterNames?membershipCounts.virtual.length:"—"} 人</small></div><span>拖曳會員卡即可換組，變更後自動儲存</span><a href="/api-docs/groups" target="_blank" rel="noreferrer">API 文件 ↗</a></div>
+              <div className="group-toolbar panel"><div><b>分組進度</b><small>{assignedMemberNames.size} 人已安排・{unassignedMemberNames.length} 人待安排</small></div><span>拖曳會員卡即可換組，變更後自動儲存</span><a href="/api-docs/groups" target="_blank" rel="noreferrer">API 文件 ↗</a></div>
               <div className="group-workspace">
                 <aside className="panel unassigned-pool" onDragOver={event=>event.preventDefault()} onDrop={()=>moveMemberToGroup(draggedMember,null)}>
-                  <header><b>待安排分組</b><span>{unassignedMemberNames.length}</span></header>
+                  <header><b>待分組會員</b><span>{unassignedMemberNames.length}</span></header>
                   <div>{unassignedMemberNames.map(member=><article key={member} draggable onDragStart={()=>setDraggedMember(member)} onDragEnd={()=>setDraggedMember("")} className={draggedMember===member?"dragging":""}><span className="drag-handle">⋮⋮</span><b>{member}</b>{pendingSwearingMemberNames.has(member)&&!syncedRosterNames?.has(normalizeMemberName(member))&&<small className="group-pending-swearing">待宣誓</small>}</article>)}</div>
-                  {unassignedMemberNames.length===0&&<p className="group-pool-note">目前沒有待安排分組的會員。</p>}
-                  <section className="group-account-unassigned" aria-label="帳上未分組會員">
-                    <header><b>帳上未分組</b><span>{syncedRosterNames?membershipCounts.virtual.length:"—"}</span></header>
-                    <p className="group-pool-note">仍在 Connect 名冊、尚未編入小組的全部會員，包含暫不安排者。</p>
-                    {!syncedRosterNames?<p className="group-pool-note">等待會員名冊載入</p>:membershipCounts.virtual.length===0?<p className="group-pool-note">帳上會員皆已分組。</p>:<ul>{membershipCounts.virtual.map(member=><li key={member}><b>{member}</b><small>{excludedFromGroupScheduling.has(normalizeMemberName(member))?"暫不安排分組":"待安排分組"}</small></li>)}</ul>}
-                  </section>
                 </aside>
                 <div className="group-grid">
                   {memberGroups.map(group=><section key={group.id} className="panel member-group">

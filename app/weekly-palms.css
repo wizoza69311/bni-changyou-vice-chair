@@ -2,9 +2,3 @@
 
 .weekly-palms-period{display:inline-flex;align-items:center;gap:4px;justify-self:start;padding:4px;border:1px solid #e5d9d0;border-radius:999px;background:#faf6f2}.weekly-palms-period button{min-width:76px;min-height:34px;padding:5px 16px;border:0;border-radius:999px;background:transparent;color:#665851;font-weight:700;cursor:pointer}.weekly-palms-period button.active{background:#9b2029;color:#fff;box-shadow:0 2px 7px #9b202933}.weekly-palms-period button:focus-visible{outline:2px solid #9b2029;outline-offset:2px}
 .weekly-palms-monthly-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.weekly-palms-monthly-actions button{min-height:40px;padding:8px 16px;border:1px solid #9b2029;border-radius:9px;background:#9b2029;color:#fff;font-weight:700;cursor:pointer}.weekly-palms-monthly-actions button:hover{background:#811b23}.weekly-palms-monthly-actions button:focus-visible{outline:2px solid #9b2029;outline-offset:2px}.weekly-palms-monthly-actions button:disabled{opacity:.6;cursor:wait}.weekly-palms-monthly-actions span{font-size:13px;color:#176a39}
-.weekly-palms-group-sort{display:grid;gap:5px;color:#665b55;font-size:12px;font-weight:700;white-space:nowrap}
-.weekly-palms-group-sort select{min-height:38px;border:1px solid #e4ded7;border-radius:9px;background:#fff;padding:0 10px;color:#342d29;font:inherit}
-.weekly-palms-groups tbody strong{color:#8d2029}
-.weekly-palms-unmatched{background:#fff8ed;color:#795b35}
-.weekly-palms-group-note{margin:12px 0 0;color:#795b35;font-size:12px}
-@media(max-width:650px){.weekly-palms-group-sort,.weekly-palms-group-sort select{width:100%}}
