@@ -1,4 +1,5 @@
 import http from "node:http";
+import { parseMemberKpis } from "./member-kpis.mjs";
 import { chromium } from "playwright";
 import { parseChapterAudit, parseChapterSummary } from "./palms-report.mjs";
 import { parseYearlyVisitors } from "./yearly-visitors.mjs";
@@ -450,6 +451,7 @@ async function sync() {
           expiryDate: expiry.get(normalize(i.member)) || i.expiryDate,
         }))
         .filter((i) => i.expiryDate);
+    const kpis = parseMemberKpis(await generate("menu.reports.chapter.palms.summary"), rosterMembers, records.filter(record=>record.date>=start.toISOString().slice(0,10)&&record.date<=end.toISOString().slice(0,10)));
     const upload = await context.request.post(
         `${process.env.SITE_URL.replace(/\/$/, "")}/api/v1/bni-sync`,
         {
@@ -457,7 +459,7 @@ async function sync() {
             Authorization: `Bearer ${process.env.BNI_RUNNER_TOKEN}`,
             "Content-Type": "application/json",
           },
-          data: { members, records, renewals, weeklyReports, guestInvitations },
+          data: { members, records, renewals, weeklyReports, guestInvitations, kpis },
         },
       ),
       result = await upload.json();
